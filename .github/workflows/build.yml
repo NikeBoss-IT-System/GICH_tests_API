@@ -23,6 +23,22 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Install Android 17 platform (API 37)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/opt/android/sdk}"
+          if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            export ANDROID_HOME="/opt/android/sdk"
+          fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-37"
+
+      - name: Download Gradle 9.6.0 (no wrapper in repo, no third-party action)
+        run: |
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.6.0-bin.zip
+          unzip -q /tmp/gradle.zip -d /opt
+          chmod +x /opt/gradle-9.6.0/bin/gradle
+          echo "/opt/gradle-9.6.0/bin" >> "$GITHUB_PATH"
+
       - name: Decode release keystore (only if secret provided)
         if: env.NEURO_KEYSTORE_BASE64 != ''
         env:
@@ -31,15 +47,12 @@ jobs:
           echo "$NEURO_KEYSTORE_BASE64" | base64 -d > app/neuro-release.jks
 
       - name: Build assembleRelease (APK, not AAB)
-        uses: gradle/gradle-build-action@v4
         env:
           NEURO_KEYSTORE_BASE64: ${{ secrets.NEURO_KEYSTORE_BASE64 }}
           NEURO_KEYSTORE_PASSWORD: ${{ secrets.NEURO_KEYSTORE_PASSWORD }}
           NEURO_KEY_ALIAS: ${{ secrets.NEURO_KEY_ALIAS }}
           NEURO_KEY_PASSWORD: ${{ secrets.NEURO_KEY_PASSWORD }}
-        with:
-          gradle-version: "9.6.0"
-          arguments: assembleRelease --no-daemon --warning-mode all
+        run: gradle assembleRelease --no-daemon --warning-mode all
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
