@@ -6,7 +6,7 @@ plugins {
 val compileSdkVer = (System.getenv("COMPILE_SDK") ?: "36").toInt()
 val composeBomVer = when {
     compileSdkVer >= 37 -> "2026.11.01"
-    compileSdkVer >= 36 -> "2026.09.00"
+    compileSdkVer >= 36 -> "2026.04.01"
     else                -> "2026.02.01"
 }
 
