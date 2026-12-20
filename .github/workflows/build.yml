@@ -23,14 +23,26 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install Android 17 platform (API 37)
+      - name: Install newest Android platform the runner actually has (cascade 37/36/35)
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/opt/android/sdk}"
           if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             export ANDROID_HOME="/opt/android/sdk"
           fi
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-37"
+          COMPILE_SDK=""
+          for api in 37 36 35; do
+            if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-$api" >/dev/null 2>&1; then
+              COMPILE_SDK=$api
+              break
+            fi
+          done
+          if [ -z "$COMPILE_SDK" ]; then
+            echo "::error::No usable Android platform found (tried 37, 36, 35)"
+            exit 1
+          fi
+          echo "COMPILE_SDK=$COMPILE_SDK" >> "$GITHUB_ENV"
+          echo "Using compileSdk $COMPILE_SDK (platform installed)"
 
       - name: Download Gradle 9.6.0 (no wrapper in repo, no third-party action)
         run: |
@@ -52,6 +64,7 @@ jobs:
           NEURO_KEYSTORE_PASSWORD: ${{ secrets.NEURO_KEYSTORE_PASSWORD }}
           NEURO_KEY_ALIAS: ${{ secrets.NEURO_KEY_ALIAS }}
           NEURO_KEY_PASSWORD: ${{ secrets.NEURO_KEY_PASSWORD }}
+          COMPILE_SDK: ${{ env.COMPILE_SDK }}
         run: gradle assembleRelease --no-daemon --warning-mode all
 
       - name: Upload APK artifact
