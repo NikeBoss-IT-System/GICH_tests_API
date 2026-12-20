@@ -4,9 +4,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val compileSdkVer = (System.getenv("COMPILE_SDK") ?: "36").toInt()
+val composeBomVer = when {
+    compileSdkVer >= 37 -> "2026.11.01"
+    compileSdkVer >= 36 -> "2026.09.00"
+    else                -> "2026.02.01"
+}
+
 android {
     namespace = "com.neurostyle.app"
-    compileSdk = 37
+    compileSdk = compileSdkVer
 
     defaultConfig {
         applicationId = "com.neurostyle.app"
@@ -52,7 +59,7 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:$composeBomVer")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
