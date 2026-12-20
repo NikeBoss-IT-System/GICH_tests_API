@@ -23,22 +23,47 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install newest Android platform the runner actually has (cascade 37/36/35)
+      - name: Install newest Android platform the runner actually has (direct 37 zip best-effort, then cascade 37/36/35)
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-/opt/android/sdk}"
           if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
             export ANDROID_HOME="/opt/android/sdk"
           fi
+          mkdir -p "$ANDROID_HOME/platforms"
+          # Best-effort: the platform may be missing from the sdkmanager repository index.
+          # Direct zip naming is a guess (historical pattern android-N.zip); 404 is silently skipped.
+          if [ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
+            for url in \
+              "https://dl.google.com/android/repository/android-37.zip" \
+              "https://dl.google.com/android/repository/platform-37.zip"; do
+              if curl -fsSL -o /tmp/p37.zip "$url"; then
+                rm -rf "$ANDROID_HOME/platforms/staging"
+                mkdir -p "$ANDROID_HOME/platforms/staging"
+                unzip -q /tmp/p37.zip -d "$ANDROID_HOME/platforms/staging"
+                if [ -f "$ANDROID_HOME/platforms/staging/android-37/android.jar" ]; then
+                  mv "$ANDROID_HOME/platforms/staging/android-37" "$ANDROID_HOME/platforms/android-37"
+                elif [ -f "$ANDROID_HOME/platforms/staging/android.jar" ]; then
+                  mv "$ANDROID_HOME/platforms/staging" "$ANDROID_HOME/platforms/android-37"
+                fi
+                rm -rf "$ANDROID_HOME/platforms/staging"
+                break
+              fi
+            done
+          fi
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
           COMPILE_SDK=""
-          for api in 37 36 35; do
-            if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-$api" >/dev/null 2>&1; then
-              COMPILE_SDK=$api
-              break
-            fi
-          done
+          if [ -f "$ANDROID_HOME/platforms/android-37/android.jar" ]; then
+            COMPILE_SDK=37
+          else
+            for api in 37 36 35; do
+              if "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-$api" >/dev/null 2>&1; then
+                COMPILE_SDK=$api
+                break
+              fi
+            done
+          fi
           if [ -z "$COMPILE_SDK" ]; then
-            echo "::error::No usable Android platform found (tried 37, 36, 35)"
+            echo "::error::No usable Android platform found (tried direct android-37 zip, then sdkmanager 37/36/35)"
             exit 1
           fi
           echo "COMPILE_SDK=$COMPILE_SDK" >> "$GITHUB_ENV"
