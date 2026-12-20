@@ -97,8 +97,9 @@ class StylePickerActivity : ComponentActivity() {
                         item {
                             Button(
                                 onClick = {
-                                    if (picked != null) {
-                                        prefs.saveProvider(picked)
+                                    val chosen = picked
+                                    if (chosen != null) {
+                                        prefs.saveProvider(chosen)
                                         restart()
                                     }
                                 },
